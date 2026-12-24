@@ -52,13 +52,14 @@ fn numeric(x: &V, low: usize, high: usize) -> Option<usize> {
     let n = x.as_f64()?;
     (n.fract() == 0.0 && (low as f64..=high as f64).contains(&n)).then_some(n as usize)
 }
-fn scalar(x: &V) -> bool {
+fn scalar(x: &V, bounded: bool) -> bool {
     x.is_null()
         || x.is_boolean()
         || x.as_f64()
             .is_some_and(|n| n.fract() == 0.0 && n.abs() <= 9_007_199_254_740_991.0)
-        || x.as_str()
-            .is_some_and(|s| !s.is_empty() && !s.contains('\0') && s.chars().count() <= 256)
+        || x.as_str().is_some_and(|s| {
+            !s.contains('\0') && (!bounded || (!s.is_empty() && s.chars().count() <= 256))
+        })
 }
 fn text(v: &V) -> Result<&str> {
     v.as_str().ok_or(Error::Config)
@@ -88,6 +89,7 @@ struct Branch {
 struct Planner<'a> {
     domain: &'a Domain,
     config: &'a V,
+    bounded: bool,
     depth: usize,
     rows: usize,
     calls: usize,
@@ -161,7 +163,8 @@ impl Planner<'_> {
         check(
             where_.as_object().is_some_and(|o| {
                 o.iter().all(|(k, v)| {
-                    scalar(v) && filters.as_array().is_some_and(|a| a.contains(&json!(k)))
+                    scalar(v, self.bounded)
+                        && filters.as_array().is_some_and(|a| a.contains(&json!(k)))
                 })
             }),
             Error::Query,
@@ -235,7 +238,7 @@ fn build(d: &Domain, config: &V, q: &V, limits: &V) -> Result<(V, Branch, V)> {
             && config["adapters"].is_object()
             && limits.as_object().is_some_and(|o| {
                 o.keys()
-                    .all(|k| matches!(k.as_str(), "calls" | "depth" | "rows"))
+                    .all(|k| matches!(k.as_str(), "calls" | "depth" | "rows" | "literals"))
             }),
         Error::Config,
     )?;
@@ -244,7 +247,14 @@ fn build(d: &Domain, config: &V, q: &V, limits: &V) -> Result<(V, Branch, V)> {
         numeric(limits.get("calls").unwrap_or(&json!(32)), 1, 10000).ok_or(Error::Config)?;
     let depth = numeric(limits.get("depth").unwrap_or(&json!(5)), 0, 10).ok_or(Error::Config)?;
     let root = key(d, &q["root"]).map_err(|_| Error::Query)?;
+    let bounded = match limits.get("literals") {
+        None => false,
+        Some(v) if v == "field" => false,
+        Some(v) if v == "graph" => true,
+        _ => return Err(Error::Config),
+    };
     let mut planner = Planner {
+        bounded,
         domain: d,
         config,
         depth,

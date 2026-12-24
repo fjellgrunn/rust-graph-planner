@@ -140,3 +140,25 @@ fn reject_bad_reader_and_query() {
     q["select"] = json!(["label", "label"]);
     assert_eq!(explain(&d, &c, &q, &json!({})), Err(Error::Query));
 }
+#[test]
+fn field_literal_and_graph_mode() {
+    let d = domain(&load("ledger")).unwrap();
+    let c = load("ledger-readers");
+    for value in [String::new(), "a".repeat(257), "😀".repeat(256)] {
+        let mut q = load("ledger-query");
+        let mut rows = load("ledger-items");
+        rows[2]["category"] = json!(value);
+        q["expand"]["statements"]["expand"]["entries"]["where"] = json!({"category":value});
+        let mut reader = memory(&d, &rows, |_| true).unwrap();
+        let out = execute(&d, &c, &q, &mut reader, &json!({})).unwrap();
+        let page = &out["data"]["edges"]["statements"]["nodes"][0]["edges"]["entries"]["nodes"];
+        assert_eq!(page.as_array().unwrap().len(), 1);
+        assert_eq!(page[0]["key"]["pk"], 0);
+        let legacy = explain(&d, &c, &q, &json!({"literals":"graph"}));
+        if value.chars().count() == 256 {
+            assert!(legacy.is_ok());
+        } else {
+            assert_eq!(legacy, Err(Error::Query));
+        }
+    }
+}
