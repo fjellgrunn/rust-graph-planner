@@ -333,16 +333,23 @@ impl<R: Reader> Engine<'_, R> {
                     k.clone()
                 };
                 let bucket = id(&owner)?;
+                let token = id(k)?;
                 check(
                     k["kt"] == step["kind"]
                         && wanted.contains(&bucket)
-                        && seen.insert(id(k)?)
+                        && seen.insert(token.clone())
                         && self.reader.allow(k)
                         && (!many || matches(&r, &branch.page)),
                     Error::Reader,
                 )?;
                 let rows = result.entry(bucket).or_default();
                 check(rows.len() < cap, Error::Reader)?;
+                // A page may revisit a known key, but never with a different version.
+                if let Some(old) = self.memo.get(&token) {
+                    check(old.first() == Some(&r), Error::Reader)?;
+                } else {
+                    self.memo.insert(token, vec![r.clone()]);
+                }
                 rows.push(r);
                 self.rows += 1;
             }

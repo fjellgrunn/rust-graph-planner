@@ -20,7 +20,7 @@ dependencies = [
 
 [[package]]
 name = "fjell-graph-planner"
-version = "0.1.0-alpha.1"
+version = "0.1.0"
 dependencies = [
  "fjell-graph-api",
  "fjell-schema",
@@ -30,8 +30,8 @@ dependencies = [
 
 [[package]]
 name = "fjell-schema"
-version = "0.1.0-alpha.1"
-source = "git+https://github.com/fjellgrunn/rust-schema?rev=81ac9197821aa30994a626ec2127b0321f902cb7#81ac9197821aa30994a626ec2127b0321f902cb7"
+version = "0.1.0"
+source = "git+https://github.com/fjellgrunn/rust-schema?rev=83c2099ba65be7fe972e04da649d022b0119ef9b#83c2099ba65be7fe972e04da649d022b0119ef9b"
 dependencies = [
  "serde_json",
 ]

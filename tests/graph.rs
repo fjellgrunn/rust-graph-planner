@@ -162,3 +162,53 @@ fn field_literal_and_graph_mode() {
         }
     }
 }
+
+#[test]
+fn one_snapshot_per_query() {
+    struct Changing<R>(R);
+    impl<R: Reader> Reader for Changing<R> {
+        fn allow(&self, k: &V) -> bool {
+            self.0.allow(k)
+        }
+        fn read(&mut self, req: &V) -> Result<Vec<V>> {
+            let mut rows = self.0.read(req)?;
+            if req["step"]["path"] == "$.statements" {
+                rows[0]["status"] = json!("closed");
+            }
+            Ok(rows)
+        }
+    }
+    let d = domain(&load("ledger")).unwrap();
+    let mut c = load("ledger-readers");
+    let mut q = load("ledger-query");
+    c["sources"]["account"]["edges"]["recent"] =
+        c["sources"]["account"]["edges"]["statements"].clone();
+    let edge = json!({"select":["status"],"limit":1});
+    q["expand"] = json!({"recent":edge,"statements":edge});
+    let mut reader = memory(&d, &load("ledger-items"), |_| true).unwrap();
+    let ok = execute(&d, &c, &q, &mut reader, &json!({})).unwrap();
+    assert_eq!(
+        ok["data"]["edges"]["recent"],
+        ok["data"]["edges"]["statements"]
+    );
+    assert!(matches!(
+        execute(&d, &c, &q, &mut Changing(reader), &json!({})),
+        Err(Error::Reader)
+    ));
+}
+#[test]
+fn page_reuses_parent() {
+    let d = domain(&load("ledger")).unwrap();
+    let mut query = load("ledger-query");
+    query["expand"]["statements"]["expand"]["entries"]["expand"] =
+        json!({"statement":{"select":["status"]}});
+    let mut reader = memory(&d, &load("ledger-items"), |_| true).unwrap();
+    let out = execute(&d, &load("ledger-readers"), &query, &mut reader, &json!({})).unwrap();
+    assert_eq!(out["stats"]["calls"], 3);
+    assert_eq!(out["stats"]["reused"], 2);
+    assert_eq!(
+        out["data"]["edges"]["statements"]["nodes"][0]["edges"]["entries"]["nodes"][1]["edges"]["statement"]
+            ["nodes"][0]["fields"]["status"],
+        "open"
+    );
+}
