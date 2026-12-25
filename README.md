@@ -1,4 +1,10 @@
+[![Fjell Graph Planner · Rust. Plan reads across relationships.](https://raw.githubusercontent.com/fjellgrunn/.github/852d51c72c2be6148576036a765d66b113c54f45/art/rust-graph-planner.jpg)](https://getfjell.com/graph-planner.html?language=rust)
+
+[Field guide](https://getfjell.com/graph-planner.html?language=rust) · [Diagram](https://getfjell.com/diagrams.html?language=rust#flow-graph-planner) · [Connections](https://getfjell.com/architecture.html?language=rust#part-graph-planner) · [Playbook](https://github.com/fjellgrunn/rust-graph-planner/blob/dc9826402d19230949b8f58b5127aebbdc637501/docs/playbooks.md) · [For agents](https://getfjell.com/agents.html)
+
 # Fjell Graph Planner · Rust
+
+> Estimate the work behind a graph query. Increase a nested limit until the plan exceeds the budget before any records are read.
 
 Budget a [Fjell Graph API](https://github.com/fjellgrunn/graph-api)
 selection before the first reader call. Split distinct keys into
