@@ -1,0 +1,62 @@
+{
+  "format": "fjell.agent/1",
+  "id": "rust-graph-planner",
+  "title": "Read planning",
+  "role": "graph-planner",
+  "language": "rust",
+  "distribution": {
+    "name": "fjell-graph-planner",
+    "channel": "source",
+    "version": "0.1.0",
+    "entry": "AGENTS.md"
+  },
+  "decision": {
+    "when": "A short query can require many reads. Put an upper bound on work before any remote reader sees a key.",
+    "skip": "A known, bounded point query with one storage call needs no separate planning stage.",
+    "boundary": "A bound on planned keys cannot guarantee database latency. The reader must also enforce authorization and its own fan-out limits."
+  },
+  "integration": {
+    "surface": [
+      "explain",
+      "execute",
+      "memory",
+      "Reader"
+    ],
+    "approach": "Start with explain on the trusted domain, then use the memory reader as a reference. Test a real reader's partitioning and the zero-call budget failure before using it for remote requests.",
+    "discovery": "Use Cargo.lock and cargo metadata to locate the selected crate source. Check the Git revision and active features, including transitive features."
+  },
+  "exercise": {
+    "task": "Explain a query for three parents, each with a child page and a shared reference. Count unique targets and inspect planned batches against the adapter limit.",
+    "accept": "Every batch fits the limit, and each parent keeps its own offset and page size. Compare the result with an in-memory reference.",
+    "reject": "Set the expansion budget below the planned cost. Require rejection before the first callback and record the zero count.",
+    "report": "Include planned and observed counts, the page for each parent, and what happened when the limit was lowered."
+  },
+  "evidence": {
+    "repository": "https://github.com/fjellgrunn/rust-graph-planner",
+    "revision": "dc9826402d19230949b8f58b5127aebbdc637501",
+    "referenceVersion": "0.1.0",
+    "path": "tests/graph.rs",
+    "sha256": "1d99345bcce79bf967eb37a25258f8008299a8bd1919a7689b73ee0a54ed7809",
+    "url": "https://github.com/fjellgrunn/rust-graph-planner/blob/dc9826402d19230949b8f58b5127aebbdc637501/tests/graph.rs",
+    "requirements": "Use Rust 1.89+ and the checked lockfile. Inspect feature flags and ignored cases. Test optional drivers independently.",
+    "sourceCommands": [
+      "cargo test --locked --test graph"
+    ]
+  },
+  "related": [
+    "rust-graph-api",
+    "rust-contracts"
+  ],
+  "reading": {
+    "integration": "agent/use.md",
+    "test": "agent/verify.md",
+    "workflow": "agent/SKILL.md",
+    "api": "agent/api.md"
+  },
+  "permissions": {
+    "instructions": "advisory",
+    "externalWrites": false,
+    "productionData": false,
+    "exampleData": "synthetic"
+  }
+}
